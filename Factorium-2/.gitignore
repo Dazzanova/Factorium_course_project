@@ -1,0 +1,12 @@
+build/
+build-*/
+*.tmp
+*.o
+*.a
+bin/
+docs/
+.venv/
+smoke_*.csv
+tmp_*.csv
+
+

@@ -1,0 +1,1982 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Factorium Studio — Factorization & Benchmark Workbench</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #090d16; }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.85) 0%, rgba(11, 16, 29, 0.95) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+    }
+    .factor-pill {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.2), rgba(14, 165, 233, 0.15));
+      border: 1px solid rgba(99, 102, 241, 0.45);
+    }
+    .race-winner {
+      background: linear-gradient(145deg, rgba(6, 78, 59, 0.42), rgba(11, 16, 29, 0.96) 72%);
+      border: 1px solid rgba(52, 211, 153, 0.8);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16), 0 0 32px rgba(16, 185, 129, 0.2);
+      animation: winner-enter 650ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .live-found {
+      border-color: rgba(52, 211, 153, 0.8) !important;
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.14), 0 0 28px rgba(16, 185, 129, 0.15);
+      animation: winner-enter 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .live-first-place {
+      border-color: rgba(251, 191, 36, 0.9) !important;
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.16), 0 0 30px rgba(251, 191, 36, 0.14);
+    }
+    @keyframes winner-enter {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); box-shadow: 0 0 0 rgba(16, 185, 129, 0); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .race-winner { animation: none; }
+    }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-cyan-500 flex items-center justify-center font-mono font-bold text-lg text-white shadow-lg shadow-indigo-500/20">
+          ƒ(n)
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight text-white">Factorium Studio</h1>
+            <span class="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">v1.0</span>
+          </div>
+          <p class="text-xs text-slate-400">Integer Factorization, Algorithm Arena & Benchmark Explorer</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+        <button onclick="switchTab('workbench')" id="tab-workbench" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow transition">
+          Factorizer
+        </button>
+        <button onclick="switchTab('race')" id="tab-race" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+          Algorithm Race
+        </button>
+        <button onclick="switchTab('live')" id="tab-live" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+          Live Simulation
+        </button>
+        <button onclick="switchTab('benchmarks')" id="tab-benchmarks" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition">
+          Benchmarks & Plots
+        </button>
+      </nav>
+
+      <!-- Execution Engine Selector -->
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+        <span id="backend-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <select id="engine-mode" class="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer">
+          <option value="hybrid" class="bg-slate-900">Auto (C Backend → JS Fallback)</option>
+          <option value="c_only" class="bg-slate-900">C CLI Binary Only (server.py)</option>
+          <option value="js_only" class="bg-slate-900">In-Browser JS Engine</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8">
+
+    <!-- ==================== TAB 1: FACTORIZER WORKBENCH ==================== -->
+    <section id="view-workbench" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column: Controls & History -->
+      <div class="lg:col-span-4 space-y-6">
+        <div class="glass-card rounded-2xl p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white uppercase tracking-wider">Parameters</h2>
+            <button onclick="generateRandomSemiprime()" class="text-xs text-cyan-400 hover:text-cyan-300 font-medium flex items-center gap-1">
+              <span>🎲 Random Semiprime</span>
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Target Integer (N)</label>
+            <input id="input-n" type="text" placeholder="Enter integer >= 2"
+              onkeydown="if(event.key==='Enter') runFactorization()"
+              class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-4 py-3 font-mono text-base text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Algorithm Strategy</label>
+            <select id="input-algo" class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="auto">Auto (Hybrid Trial + Rho + Fermat)</option>
+              <option value="fermat">Fermat's Factorization (a² - b² = N)</option>
+              <option value="rho">Pollard's Rho (Floyd Cycle Detection)</option>
+              <option value="pminus1">Pollard's p − 1 (Smoothness Bound B)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">Smoothness Bound (B)</label>
+              <input id="input-bound" type="number" value="10000"
+                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 font-mono text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1.5">Max Iterations</label>
+              <input id="input-iters" type="number" value="250000"
+                class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 font-mono text-sm text-slate-200 focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <button onclick="runFactorization()"
+            class="w-full bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-indigo-950/70 active:scale-[0.99]">
+            Factorize Integer
+          </button>
+        </div>
+
+        <!-- Recent History Card -->
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Recent Runs</h3>
+            <button onclick="clearHistory()" class="text-[11px] text-slate-500 hover:text-slate-300">Clear</button>
+          </div>
+          <div id="history-list" class="space-y-2 max-h-56 overflow-y-auto pr-1 text-xs">
+            <p class="text-slate-500 italic">No runs yet.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Metrics, Factor Tree & JSON -->
+      <div class="lg:col-span-8 space-y-6">
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Status / Engine</div>
+            <div id="stat-status" class="text-base font-bold mt-1 text-emerald-400">Ready</div>
+            <div id="stat-engine-badge" class="text-[11px] text-slate-500 mt-0.5">Waiting for input</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Input Size</div>
+            <div id="stat-bits" class="text-base font-mono font-bold mt-1 text-white">—</div>
+            <div id="stat-digits" class="text-[11px] text-slate-500 mt-0.5">— digits</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Iterations</div>
+            <div id="stat-iters" class="text-base font-mono font-bold mt-1 text-cyan-300">—</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Step count</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Wall Runtime</div>
+            <div id="stat-time" class="text-base font-mono font-bold mt-1 text-indigo-300">—</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Execution time</div>
+          </div>
+        </div>
+
+        <!-- Canonical Prime Factorization Banner -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Canonical Prime Factorization</h3>
+            <span id="primality-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 font-medium">Composite / Prime</span>
+          </div>
+          <div id="factor-pills" class="flex flex-wrap items-center gap-2.5 bg-slate-950/90 border border-slate-800 rounded-xl p-4 min-h-[64px]">
+            <span class="text-sm text-slate-500">Click "Factorize Integer" to decompose N into prime factors.</span>
+          </div>
+        </div>
+
+        <!-- Visual Decomposition Tree -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Decomposition Tree</h3>
+          <div id="tree-container" class="bg-slate-950/90 border border-slate-800 rounded-xl p-5 overflow-x-auto text-center min-h-[120px] flex items-center justify-center">
+            <span class="text-xs text-slate-500">Visual split hierarchy will render here after factorization.</span>
+          </div>
+        </div>
+
+        <!-- Structured JSON & CLI Command -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">CLI & JSON Payload</h3>
+              <p id="cli-preview" class="font-mono text-[11px] text-slate-500 mt-0.5">Run factorization to generate a CLI command.</p>
+            </div>
+            <button onclick="copyJson()" id="copy-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-indigo-300 transition">
+              Copy JSON
+            </button>
+          </div>
+          <pre id="json-output" class="font-mono text-xs text-slate-300 bg-slate-950/95 border border-slate-800 rounded-xl p-4 overflow-x-auto max-h-64">{}</pre>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ALGORITHM RACE ==================== -->
+    <section id="view-race" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4">
+        <div class="flex-1">
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Race Target Integer (N)</label>
+          <input id="race-n" type="text" placeholder="Enter odd composite integer >= 9"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="w-full md:w-48">
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Iteration Cap</label>
+          <input id="race-iters" type="number" value="300000"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <button onclick="runAlgorithmRace()"
+          class="bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold px-6 py-2.5 rounded-xl transition shadow-lg">
+          🏁 Start Algorithm Race
+        </button>
+      </div>
+
+      <div id="race-cards" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="glass-card rounded-2xl p-6 text-center text-sm text-slate-500 md:col-span-3">
+          Run a race to benchmark Fermat, Pollard's Rho, and Pollard's p − 1 head-to-head on the same integer.
+        </div>
+      </div>
+
+      <p id="race-measurement-note" class="text-xs text-slate-500 px-1">
+        Browser benchmark · high-resolution monotonic timer · fast runs are batched to improve measurement precision.
+      </p>
+
+      <div id="race-winner-summary" class="hidden glass-card rounded-2xl p-6 border border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-slate-900/80 to-slate-950">
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Iterations to Factor</h3>
+            <span class="text-[11px] text-slate-500">Exact counts · linear scale · lower is better</span>
+          </div>
+          <canvas id="raceIterationsChart" height="110"></canvas>
+        </div>
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Measured Runtime</h3>
+            <span class="text-[11px] text-slate-500">Median of up to 5 measurable batches · log scale · lower is better</span>
+          </div>
+          <canvas id="raceRuntimeChart" height="110"></canvas>
+          <p id="race-runtime-empty" class="hidden text-center text-xs text-slate-500 py-8">No measurable runtime samples are available; no values are plotted.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: LIVE ALGORITHM SIMULATION ==================== -->
+    <section id="view-live" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white uppercase tracking-wider">Live Algorithm Race Simulation</h2>
+            <p class="text-xs text-slate-400 mt-1 max-w-3xl">
+              Three independent BigInt workers trace the C algorithms' mathematical steps. Playback controls gate trace events; the workers never invent iteration state, and their active-compute timing excludes those waits.
+            </p>
+          </div>
+          <span id="live-status" class="self-start text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Ready</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div>
+            <label for="live-n" class="block text-xs font-medium text-slate-400 mb-1.5">Target Integer (N)</label>
+            <input id="live-n" type="text" inputmode="numeric" placeholder="Enter integer >= 2"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="live-iters" class="block text-xs font-medium text-slate-400 mb-1.5">Fermat / Rho Iteration Limit</label>
+            <input id="live-iters" type="number" min="1" max="300000" value="50"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="live-bound" class="block text-xs font-medium text-slate-400 mb-1.5">p − 1 Smoothness Bound (B)</label>
+            <input id="live-bound" type="number" min="2" max="100000" value="100"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 font-mono text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="live-speed" class="block text-xs font-medium text-slate-400 mb-1.5">Trace Playback Speed</label>
+            <select id="live-speed" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="1">1x</option>
+              <option value="2">2x</option>
+              <option value="5" selected>5x</option>
+              <option value="10">10x</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="live-start" onclick="startLiveRace()" class="bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">▶ Start Race</button>
+          <button id="live-pause" onclick="pauseLiveRace()" disabled class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-700">Pause</button>
+          <button id="live-resume" onclick="resumeLiveRace()" disabled class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-700">Resume</button>
+          <button id="live-next" onclick="nextLiveIteration()" disabled class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-700">Next Iteration</button>
+          <button id="live-previous" onclick="previousLiveStep()" disabled class="bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-700">Previous Step</button>
+          <button id="live-stop" onclick="stopLiveRace()" disabled class="bg-rose-950/60 hover:bg-rose-900/70 disabled:opacity-40 disabled:cursor-not-allowed text-rose-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-rose-900/60">Stop</button>
+          <button id="live-reset" onclick="resetLiveRace()" class="bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-800">Reset</button>
+        </div>
+        <p id="live-measurement-note" class="text-[11px] text-slate-500">
+          Active computation is timed with performance.now() in each worker; deliberate playback and pause waits are excluded. Values below the measured clock resolution are reported as such, never replaced with invented durations. Next Iteration advances one actual trace event; for p − 1, that is one prime-power operation.
+        </p>
+      </div>
+
+      <div id="live-winner-summary" class="hidden glass-card rounded-2xl p-5 border border-emerald-500/30 bg-gradient-to-br from-emerald-950/40 via-slate-900/80 to-slate-950"></div>
+
+      <div id="live-panels" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <article id="live-card-fermat" class="glass-card rounded-2xl p-5 space-y-4 transition duration-300">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Fermat's Method</h3>
+              <p class="text-[10px] text-slate-500 mt-1">Difference of squares · N = a² − b²</p>
+            </div>
+            <span id="live-fermat-status" class="text-[10px] font-semibold px-2 py-1 rounded-full bg-slate-800 text-slate-400">Ready</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div><div class="text-slate-500">Iteration</div><div id="live-fermat-iteration" class="font-mono text-slate-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Active compute</div><div id="live-fermat-runtime" class="font-mono text-cyan-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Current a</div><code id="live-fermat-a" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">a² − N</div><code id="live-fermat-difference" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Perfect square?</div><div id="live-fermat-square" class="font-mono text-slate-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Current b</div><code id="live-fermat-b" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Candidate factor pair</div>
+            <code id="live-fermat-pair" class="block text-xs font-mono text-slate-200 mt-1 break-all">—</code>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="live-fermat-progress" class="h-full bg-cyan-500 transition-all duration-200" style="width:0%"></div></div>
+          <div class="text-[10px] text-slate-500">Search iterations used: <span id="live-fermat-progress-label" class="font-mono text-slate-400">0</span></div>
+        </article>
+
+        <article id="live-card-rho" class="glass-card rounded-2xl p-5 space-y-4 transition duration-300">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Pollard's Rho</h3>
+              <p class="text-[10px] text-slate-500 mt-1">Floyd cycle detection · f(x) = x² + c mod N</p>
+            </div>
+            <span id="live-rho-status" class="text-[10px] font-semibold px-2 py-1 rounded-full bg-slate-800 text-slate-400">Ready</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div><div class="text-slate-500">Total iteration</div><div id="live-rho-iteration" class="font-mono text-slate-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Active compute</div><div id="live-rho-runtime" class="font-mono text-cyan-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Attempt / c</div><code id="live-rho-attempt" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Floyd x / y</div><code id="live-rho-xy" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">f(x) / f(y) / f²(y)</div><code id="live-rho-f" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">|x − y|</div><code id="live-rho-difference" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">GCD(|x − y|, N)</div><code id="live-rho-gcd" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Factor pair</div><code id="live-rho-pair" class="block font-mono text-emerald-300 mt-1 break-all">—</code></div>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="live-rho-progress" class="h-full bg-violet-500 transition-all duration-200" style="width:0%"></div></div>
+          <div class="text-[10px] text-slate-500">Search iterations used: <span id="live-rho-progress-label" class="font-mono text-slate-400">0</span></div>
+        </article>
+
+        <article id="live-card-pminus1" class="glass-card rounded-2xl p-5 space-y-4 transition duration-300">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Pollard's p − 1</h3>
+              <p class="text-[10px] text-slate-500 mt-1">Stage one · prime-power modular exponentiation</p>
+            </div>
+            <span id="live-pminus1-status" class="text-[10px] font-semibold px-2 py-1 rounded-full bg-slate-800 text-slate-400">Ready</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div><div class="text-slate-500">Base attempt</div><div id="live-pminus1-iteration" class="font-mono text-slate-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Active compute</div><div id="live-pminus1-runtime" class="font-mono text-cyan-200 mt-1">—</div></div>
+            <div><div class="text-slate-500">Base / prime</div><code id="live-pminus1-base-prime" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Modular exponentiation</div><code id="live-pminus1-exponent" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Current residue</div><code id="live-pminus1-residue" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Smoothness bound B</div><code id="live-pminus1-bound" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">GCD input / result</div><code id="live-pminus1-gcd" class="block font-mono text-cyan-200 mt-1 break-all">—</code></div>
+            <div><div class="text-slate-500">Modular multiplications</div><code id="live-pminus1-ops" class="block font-mono text-slate-200 mt-1 break-all">—</code></div>
+          </div>
+          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
+            <div class="text-[10px] uppercase tracking-wider text-slate-500">Factor pair</div>
+            <code id="live-pminus1-pair" class="block text-xs font-mono text-emerald-300 mt-1 break-all">—</code>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="live-pminus1-progress" class="h-full bg-amber-500 transition-all duration-200" style="width:0%"></div></div>
+          <div class="text-[10px] text-slate-500">Base / operation progress: <span id="live-pminus1-progress-label" class="font-mono text-slate-400">0</span></div>
+        </article>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Execution Timeline</h3>
+          <span id="live-first-finished" class="text-[11px] text-slate-500">First algorithm completed: —</span>
+        </div>
+        <div id="live-progress-timeline" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        <div id="live-timeline" class="flex gap-2 overflow-x-auto pb-2 min-h-10" aria-label="Actual algorithm trace events">
+          <span class="text-xs text-slate-500">Trace events will appear here after the race starts.</span>
+        </div>
+      </div>
+
+      <details class="glass-card rounded-2xl p-5">
+        <summary class="cursor-pointer text-xs font-semibold text-slate-300 uppercase tracking-wider">Explain this iteration</summary>
+        <div id="live-explanation" class="mt-4 text-sm text-slate-300">
+          Select an event from the execution timeline to inspect its actual calculations and what the algorithm does next.
+        </div>
+        <pre id="live-event-state" class="hidden mt-3 bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-[11px] text-cyan-100 overflow-x-auto"></pre>
+      </details>
+    </section>
+
+    <!-- ==================== TAB 3: BENCHMARKS & PLOTS ==================== -->
+    <section id="view-benchmarks" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Factorium Benchmark Explorer</h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Load <code class="text-indigo-300">bench_raw.csv</code> or <code class="text-indigo-300">bench_summary.csv</code> from your repository, or inspect the pre-generated plots in <code class="text-indigo-300">benchmarks/plots/</code>.
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="autoLoadRepoBenchmarks()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-700 transition">
+            Auto-Load from Repo
+          </button>
+          <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition">
+            Upload CSV
+            <input type="file" accept=".csv" onchange="handleCsvUpload(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Pre-generated PNG Plots Gallery (when served via server.py) -->
+      <div class="glass-card rounded-2xl p-6">
+        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">Repository Plots (benchmarks/plots/)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="plots-gallery">
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <img src="benchmarks/plots/runtime_vs_bit_length.png" onerror="this.parentElement.style.display='none'" alt="Runtime vs Bit Length" class="rounded-lg w-full mb-2" />
+            <p class="text-xs text-slate-400 font-mono">runtime_vs_bit_length.png</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <img src="benchmarks/plots/success_timeout_rates.png" onerror="this.parentElement.style.display='none'" alt="Success & Timeout Rates" class="rounded-lg w-full mb-2" />
+            <p class="text-xs text-slate-400 font-mono">success_timeout_rates.png</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <img src="benchmarks/plots/fermat_vs_factor_distance.png" onerror="this.parentElement.style.display='none'" alt="Fermat vs Factor Distance" class="rounded-lg w-full mb-2" />
+            <p class="text-xs text-slate-400 font-mono">fermat_vs_factor_distance.png</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <img src="benchmarks/plots/pminus1_vs_smoothness_bound.png" onerror="this.parentElement.style.display='none'" alt="p-1 vs Smoothness Bound" class="rounded-lg w-full mb-2" />
+            <p class="text-xs text-slate-400 font-mono">pminus1_vs_smoothness_bound.png</p>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+            <img src="benchmarks/plots/rho_iteration_distribution.png" onerror="this.parentElement.style.display='none'" alt="Rho Iteration Distribution" class="rounded-lg w-full mb-2" />
+            <p class="text-xs text-slate-400 font-mono">rho_iteration_distribution.png</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive CSV Chart -->
+      <div class="glass-card rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Interactive CSV Visualizer</h3>
+          <select id="csv-metric-select" onchange="renderCsvChart()" class="hidden bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200"></select>
+        </div>
+        <canvas id="benchChart" height="90"></canvas>
+      </div>
+
+      <!-- CSV Data Table -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto max-h-96">
+          <table class="w-full text-left text-xs font-mono">
+            <thead id="csv-head" class="bg-slate-900 text-slate-300 sticky top-0 border-b border-slate-800"></thead>
+            <tbody id="csv-body" class="divide-y divide-slate-800/70 text-slate-400">
+              <tr><td class="p-6 text-center font-sans text-slate-500">Click "Auto-Load from Repo" or upload bench_raw.csv / bench_summary.csv.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== TAB NAVIGATION ====================
+    function switchTab(tab) {
+      ['workbench', 'race', 'live', 'benchmarks'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`tab-${t}`).className = t === tab
+          ? 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow transition'
+          : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+      });
+    }
+
+    function loadHistoryValue(val) {
+      document.getElementById('input-n').value = val;
+    }
+
+    // ==================== BIGINT MATH & ALGORITHMS ====================
+    function gcd(a, b) {
+      a = a < 0n ? -a : a;
+      b = b < 0n ? -b : b;
+      while (b > 0n) { [a, b] = [b, a % b]; }
+      return a;
+    }
+
+    function modPow(base, exp, mod) {
+      let res = 1n;
+      base %= mod;
+      while (exp > 0n) {
+        if (exp & 1n) res = (res * base) % mod;
+        base = (base * base) % mod;
+        exp >>= 1n;
+      }
+      return res;
+    }
+
+    function isProbablePrime(n) {
+      if (n < 2n) return false;
+      if (n === 2n || n === 3n) return true;
+      if (n % 2n === 0n) return false;
+      let d = n - 1n, s = 0n;
+      while ((d & 1n) === 0n) { d >>= 1n; s++; }
+      const witnesses = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
+      for (const a of witnesses) {
+        if (a >= n) break;
+        let x = modPow(a, d, n);
+        if (x === 1n || x === n - 1n) continue;
+        let composite = true;
+        for (let r = 1n; r < s; r++) {
+          x = (x * x) % n;
+          if (x === n - 1n) { composite = false; break; }
+        }
+        if (composite) return false;
+      }
+      return true;
+    }
+
+    function isqrt(n) {
+      if (n < 2n) return n;
+      let x = n, y = (x + 1n) >> 1n;
+      while (y < x) { x = y; y = (x + n / x) >> 1n; }
+      return x;
+    }
+
+    function fermatFactor(n, maxIters) {
+      if (n % 2n === 0n) return { factor: 2n, iters: 1, method: 'Trial(2)' };
+      let a = isqrt(n);
+      if (a * a < n) a++;
+      for (let i = 1; i <= maxIters; i++) {
+        const b2 = a * a - n;
+        const b = isqrt(b2);
+        if (b * b === b2) return { factor: a - b, iters: i, method: 'Fermat' };
+        a++;
+      }
+      return { factor: null, iters: maxIters, method: 'Fermat' };
+    }
+
+    function pollardRho(n, maxIters) {
+      if (n % 2n === 0n) return { factor: 2n, iters: 1, method: 'Trial(2)' };
+      for (let c = 1n; c <= 5n; c++) {
+        let x = 2n, y = 2n, d = 1n, iters = 0;
+        const f = (v) => (v * v + c) % n;
+        while (d === 1n && iters < maxIters) {
+          iters++;
+          x = f(x);
+          y = f(f(y));
+          d = gcd(x > y ? x - y : y - x, n);
+        }
+        if (d > 1n && d < n) return { factor: d, iters, method: `Rho(c=${c})` };
+      }
+      return { factor: null, iters: maxIters, method: 'Rho' };
+    }
+
+    function pollardPMinus1(n, bound) {
+      if (n % 2n === 0n) return { factor: 2n, iters: 1, method: 'Trial(2)' };
+      let a = 2n, iters = 0;
+      for (let j = 2n; j <= BigInt(bound); j++) {
+        iters++;
+        a = modPow(a, j, n);
+        const d = gcd(a - 1n, n);
+        if (d > 1n && d < n) return { factor: d, iters, method: 'p-1' };
+        if (d === n) return { factor: null, iters, method: 'p-1' };
+      }
+      return { factor: null, iters, method: 'p-1' };
+    }
+
+    function generateRandomSemiprime() {
+      const primes = [10007n, 10009n, 10037n, 10039n, 10061n, 104729n, 104743n, 1299709n, 15485863n, 32452843n, 49979687n];
+      const p = primes[Math.floor(Math.random() * primes.length)];
+      const q = primes[Math.floor(Math.random() * primes.length)];
+      document.getElementById('input-n').value = (p * q).toString();
+      runFactorization();
+    }
+
+    // ==================== MAIN FACTORIZATION EXECUTION ====================
+    const runHistory = [];
+
+    async function runFactorization() {
+      const rawN = document.getElementById('input-n').value.trim();
+      const algo = document.getElementById('input-algo').value;
+      const bound = parseInt(document.getElementById('input-bound').value, 10) || 10000;
+      const maxIters = parseInt(document.getElementById('input-iters').value, 10) || 250000;
+      const engineMode = document.getElementById('engine-mode').value;
+
+      if (!/^\d+$/.test(rawN) || BigInt(rawN) < 2n) {
+        alert('Please enter a valid positive integer >= 2.');
+        return;
+      }
+
+      document.getElementById('cli-preview').textContent =
+        `$ ./build/factorium --n ${rawN} --algo ${algo} --bound ${bound} --max-iters ${maxIters} --json`;
+
+      const n = BigInt(rawN);
+      const bitLength = n.toString(2).length;
+      document.getElementById('stat-bits').textContent = `${bitLength} bits`;
+      document.getElementById('stat-digits').textContent = `${rawN.length} digits`;
+
+      // Try C Backend first if enabled
+      if (engineMode !== 'js_only') {
+        try {
+          const res = await fetch('/api/factor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ n: rawN, algo, bound, iters: maxIters })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            document.getElementById('backend-dot').className = 'w-2 h-2 rounded-full bg-emerald-400';
+            document.getElementById('stat-status').textContent = data.returncode === 0 ? 'Success' : `Exit ${data.returncode}`;
+            document.getElementById('stat-status').className = 'text-base font-bold mt-1 text-emerald-400';
+            document.getElementById('stat-engine-badge').textContent = 'C Binary (server.py)';
+            document.getElementById('json-output').textContent = JSON.stringify(data, null, 2);
+
+            try {
+              const parsed = JSON.parse(data.stdout);
+              if (parsed.factors) {
+                renderFactorPills(n, parsed.factors.map(BigInt), parsed.is_prime);
+                document.getElementById('stat-iters').textContent = (parsed.iterations ?? '—').toLocaleString();
+                document.getElementById('stat-time').textContent = parsed.runtime_ms ? `${parsed.runtime_ms} ms` : 'C Native';
+                addToHistory(rawN, parsed.factors.join(' × '), 'C Binary');
+                return;
+              }
+            } catch (_) {
+              document.getElementById('factor-pills').innerHTML = `<span class="font-mono text-sm text-indigo-300">${data.stdout || data.stderr}</span>`;
+              return;
+            }
+          } else if (engineMode === 'c_only') {
+            const errData = await res.json();
+            document.getElementById('stat-status').textContent = 'C Binary Error';
+            document.getElementById('stat-status').className = 'text-base font-bold mt-1 text-rose-400';
+            document.getElementById('json-output').textContent = JSON.stringify(errData, null, 2);
+            return;
+          }
+        } catch (_) {
+          document.getElementById('backend-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+          if (engineMode === 'c_only') {
+            document.getElementById('stat-status').textContent = 'Server Offline';
+            document.getElementById('stat-status').className = 'text-base font-bold mt-1 text-rose-400';
+            document.getElementById('stat-engine-badge').textContent = 'Run python server.py';
+            return;
+          }
+        }
+      }
+
+      // In-Browser BigInt Factorization Engine + Tree Builder
+      const t0 = performance.now();
+      let factors = [];
+      let totalIters = 0;
+      let status = 'Success';
+
+      function decompose(num) {
+        if (num === 1n) return null;
+        if (isProbablePrime(num)) {
+          factors.push(num);
+          return { value: num.toString(), prime: true };
+        }
+
+        let res = { factor: null, iters: 0, method: algo };
+        if (algo === 'fermat') res = fermatFactor(num, maxIters);
+        else if (algo === 'rho') res = pollardRho(num, maxIters);
+        else if (algo === 'pminus1') res = pollardPMinus1(num, bound);
+        else {
+          res = pollardRho(num, maxIters);
+          if (!res.factor) res = fermatFactor(num, Math.min(maxIters, 50000));
+        }
+
+        totalIters += res.iters;
+        if (!res.factor || res.factor === 1n || res.factor === num) {
+          status = 'Incomplete';
+          factors.push(num);
+          return { value: num.toString(), prime: false, incomplete: true };
+        }
+
+        const left = decompose(res.factor);
+        const right = decompose(num / res.factor);
+        return { value: num.toString(), prime: false, method: res.method, left, right };
+      }
+
+      const tree = decompose(n);
+      factors.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      const elapsedMs = +(performance.now() - t0).toFixed(3);
+      const primeFlag = isProbablePrime(n);
+
+      document.getElementById('stat-status').textContent = status;
+      document.getElementById('stat-status').className = `text-base font-bold mt-1 ${status === 'Success' ? 'text-emerald-400' : 'text-amber-400'}`;
+      document.getElementById('stat-engine-badge').textContent = 'Browser JS BigInt';
+      document.getElementById('stat-iters').textContent = totalIters.toLocaleString();
+      document.getElementById('stat-time').textContent = `${elapsedMs} ms`;
+
+      renderFactorPills(n, factors, primeFlag);
+      document.getElementById('tree-container').innerHTML = renderTreeHtml(tree);
+
+      const payload = {
+        n: n.toString(),
+        bit_length: bitLength,
+        algorithm: algo,
+        is_prime: primeFlag,
+        factors: factors.map(String),
+        iterations: totalIters,
+        runtime_ms: elapsedMs,
+        status: status.toLowerCase()
+      };
+      document.getElementById('json-output').textContent = JSON.stringify(payload, null, 2);
+      addToHistory(rawN, factors.join(' × '), 'JS BigInt');
+    }
+
+    function renderFactorPills(n, factors, isPrime) {
+      const badge = document.getElementById('primality-badge');
+      badge.textContent = isPrime ? 'Prime Number' : `${factors.length} Prime Factors`;
+      badge.className = isPrime
+        ? 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium'
+        : 'text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium';
+
+      // Group repeated factors with exponents
+      const counts = new Map();
+      factors.forEach(f => counts.set(f.toString(), (counts.get(f.toString()) || 0) + 1));
+
+      const pills = Array.from(counts.entries()).map(([val, exp]) => `
+        <span class="factor-pill px-3.5 py-1.5 rounded-xl font-mono text-base font-semibold text-white inline-flex items-baseline gap-0.5">
+          ${val}${exp > 1 ? `<sup class="text-xs text-cyan-300 font-bold">${exp}</sup>` : ''}
+        </span>
+      `).join('<span class="text-slate-500 font-mono text-lg">×</span>');
+
+      document.getElementById('factor-pills').innerHTML = `
+        <span class="font-mono text-sm text-slate-400 mr-1">${n} =</span>
+        ${pills}
+      `;
+    }
+
+    function renderTreeHtml(node) {
+      if (!node) return '';
+      const badgeClass = node.prime
+        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+        : node.incomplete
+          ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+          : 'bg-slate-900 border-slate-700 text-slate-200';
+
+      const label = node.prime ? 'PRIME' : (node.method || 'SPLIT');
+      let html = `
+        <div class="inline-flex flex-col items-center">
+          <div class="px-3 py-1.5 rounded-xl border ${badgeClass} font-mono text-xs shadow">
+            <div class="font-semibold">${node.value}</div>
+            <div class="text-[9px] opacity-75 uppercase tracking-wider">${label}</div>
+          </div>
+      `;
+      if (node.left && node.right) {
+        html += `
+          <div class="w-px h-4 bg-slate-700"></div>
+          <div class="flex gap-6 pt-2 border-t border-slate-700">
+            ${renderTreeHtml(node.left)}
+            ${renderTreeHtml(node.right)}
+          </div>
+        `;
+      }
+      html += `</div>`;
+      return html;
+    }
+
+    function addToHistory(n, summary, engine) {
+      runHistory.unshift({ n, summary, engine });
+      if (runHistory.length > 8) runHistory.pop();
+      document.getElementById('history-list').innerHTML = runHistory.map(item => `
+        <div onclick="loadHistoryValue('${item.n}')" class="cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 flex items-center justify-between gap-2 transition">
+          <div class="truncate">
+            <div class="font-mono text-slate-200 truncate">${item.n}</div>
+            <div class="font-mono text-[11px] text-indigo-400 truncate">= ${item.summary}</div>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-slate-950 text-slate-400 shrink-0">${item.engine}</span>
+        </div>
+      `).join('');
+    }
+
+    function clearHistory() {
+      runHistory.length = 0;
+      document.getElementById('history-list').innerHTML = '<p class="text-slate-500 italic">No runs yet.</p>';
+    }
+
+    function copyJson() {
+      navigator.clipboard.writeText(document.getElementById('json-output').textContent);
+      const btn = document.getElementById('copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy JSON', 1500);
+    }
+
+    // ==================== TAB 2: ALGORITHM RACE ====================
+    let raceCharts = [];
+    const RACE_SAMPLE_COUNT = 5;
+    const RACE_MAX_BATCH_SIZE = 4096;
+    const raceClock = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? () => performance.now()
+      : () => Date.now();
+    const raceClockName = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? 'performance.now()'
+      : 'Date.now() fallback';
+
+    function median(values) {
+      if (!values.length) return null;
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    }
+
+    function measureClockResolutionMs() {
+      let previous = raceClock();
+      let smallestStep = Infinity;
+      for (let i = 0; i < 2048; i++) {
+        const current = raceClock();
+        const step = current - previous;
+        if (step > 0 && step < smallestStep) smallestStep = step;
+        previous = current;
+      }
+      return Number.isFinite(smallestStep) ? smallestStep : null;
+    }
+
+    function formatRuntime(ms) {
+      if (!Number.isFinite(ms)) return 'Unavailable';
+      return ms < 1
+        ? `${(ms * 1000).toPrecision(4)} µs`
+        : `${ms.toPrecision(5)} ms`;
+    }
+
+    function formatIterationCount(count) {
+      return Number.isFinite(count)
+        ? `${count.toLocaleString()} ${count === 1 ? 'iteration' : 'iterations'}`
+        : 'Unavailable';
+    }
+
+    function formatResolution(ms) {
+      if (!Number.isFinite(ms) || ms <= 0) return 'unknown';
+      const ns = ms * 1e6;
+      return ns < 1000 ? `${ns.toPrecision(3)} ns` : `${(ns / 1000).toPrecision(3)} µs`;
+    }
+
+    function measureRaceBatch(fn, batchSize) {
+      const start = raceClock();
+      let output;
+      for (let i = 0; i < batchSize; i++) output = fn();
+      return { elapsedMs: raceClock() - start, output };
+    }
+
+    function benchmarkRacer(racer, clockResolutionMs) {
+      const targetBatchMs = Math.max(4, (clockResolutionMs || 0) * 8);
+      let batchSize = 1;
+      let calibration;
+      do {
+        calibration = measureRaceBatch(racer.fn, batchSize);
+        if (calibration.elapsedMs >= targetBatchMs || batchSize >= RACE_MAX_BATCH_SIZE) break;
+        batchSize = Math.min(batchSize * 2, RACE_MAX_BATCH_SIZE);
+      } while (true);
+
+      const timings = [];
+      const iterationCounts = [];
+      let output = calibration.output;
+      for (let sample = 0; sample < RACE_SAMPLE_COUNT; sample++) {
+        const measured = measureRaceBatch(racer.fn, batchSize);
+        output = measured.output;
+        if (output && Number.isFinite(output.iters)) iterationCounts.push(output.iters);
+        if (measured.elapsedMs > 0) timings.push(measured.elapsedMs / batchSize);
+      }
+
+      return {
+        ...racer,
+        ...output,
+        iterations: median(iterationCounts),
+        runtimeMs: median(timings),
+        validSamples: timings.length,
+        batchSize,
+        resolutionMs: Number.isFinite(clockResolutionMs) ? clockResolutionMs / batchSize : null,
+        found: Boolean(output && output.factor)
+      };
+    }
+
+    function timingsIndistinguishable(a, b) {
+      const resolution = Math.max(a.resolutionMs || 0, b.resolutionMs || 0);
+      const floatingPointAllowance = Number.EPSILON * Math.max(Math.abs(a.runtimeMs), Math.abs(b.runtimeMs)) * 8;
+      return Math.abs(a.runtimeMs - b.runtimeMs) <= resolution + floatingPointAllowance;
+    }
+
+    function rankRaceResults(results) {
+      const successful = results.filter(result => result.found);
+      const measured = successful
+        .filter(result => Number.isFinite(result.runtimeMs))
+        .sort((a, b) => a.runtimeMs - b.runtimeMs);
+
+      if (!measured.length) {
+        const byIterations = [...successful].sort((a, b) => a.iterations - b.iterations);
+        let index = 0;
+        while (index < byIterations.length) {
+          let end = index + 1;
+          while (end < byIterations.length && byIterations[end].iterations === byIterations[index].iterations) end++;
+          for (let i = index; i < end; i++) byIterations[i].rank = index + 1;
+          index = end;
+        }
+        return { mode: 'iterations-only', measured };
+      }
+
+      let groupStart = 0;
+      while (groupStart < measured.length) {
+        let groupEnd = groupStart + 1;
+        while (groupEnd < measured.length && timingsIndistinguishable(measured[groupStart], measured[groupEnd])) groupEnd++;
+
+        const resolutionGroup = measured.slice(groupStart, groupEnd).sort((a, b) => a.iterations - b.iterations);
+        let offset = 0;
+        while (offset < resolutionGroup.length) {
+          let tieEnd = offset + 1;
+          while (tieEnd < resolutionGroup.length && resolutionGroup[tieEnd].iterations === resolutionGroup[offset].iterations) tieEnd++;
+          const rank = groupStart + offset + 1;
+          for (let i = offset; i < tieEnd; i++) resolutionGroup[i].rank = rank;
+          offset = tieEnd;
+        }
+        groupStart = groupEnd;
+      }
+
+      return { mode: 'runtime-primary', measured };
+    }
+
+    const raceValueLabels = {
+      id: 'raceValueLabels',
+      afterDatasetsDraw(chart) {
+        const dataset = chart.data.datasets[0];
+        const elements = chart.getDatasetMeta(0).data;
+        const isRuntimeChart = dataset.label === 'Median runtime per invocation';
+        const { ctx } = chart;
+        ctx.save();
+        ctx.font = '11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#e2e8f0';
+        elements.forEach((element, index) => {
+          const value = dataset.data[index];
+          if (!Number.isFinite(value)) return;
+          const { x, y } = element.tooltipPosition();
+          const label = isRuntimeChart ? formatRuntime(value) : Math.round(value).toLocaleString();
+          ctx.fillText(label, x, y - 7);
+        });
+        ctx.restore();
+      }
+    };
+
+    function runAlgorithmRace() {
+      const rawN = document.getElementById('race-n').value.trim();
+      const cap = parseInt(document.getElementById('race-iters').value, 10) || 300000;
+      if (!/^\d+$/.test(rawN) || BigInt(rawN) < 9n || BigInt(rawN) % 2n === 0n) {
+        alert('Enter an odd composite integer >= 9 for a meaningful algorithm comparison.');
+        return;
+      }
+      const n = BigInt(rawN);
+      const clockResolutionMs = measureClockResolutionMs();
+      const racers = [
+        { name: "Fermat's Method", fn: () => fermatFactor(n, cap) },
+        { name: "Pollard's Rho", fn: () => pollardRho(n, cap) },
+        { name: "Pollard's p − 1", fn: () => pollardPMinus1(n, Math.min(cap, 100000)) },
+      ];
+      const results = racers.map(racer => benchmarkRacer(racer, clockResolutionMs));
+      const ranking = rankRaceResults(results);
+      const winners = results.filter(result => result.rank === 1);
+      const measuredResults = results.filter(result => Number.isFinite(result.runtimeMs));
+      const fastestMeasuredMs = measuredResults.length
+        ? Math.min(...measuredResults.map(result => result.runtimeMs))
+        : null;
+      const successful = results.filter(result => result.found);
+      const minimumIterations = successful.length ? Math.min(...successful.map(result => result.iterations)) : null;
+      const lowestIterations = minimumIterations === null
+        ? []
+        : successful.filter(result => result.iterations === minimumIterations);
+      const placeLabel = rank => rank === 1 ? '1st place' : rank === 2 ? '2nd place' : rank === 3 ? '3rd place' : `${rank}th place`;
+      const placeBadge = rank => rank === 1 ? '🏆' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '•';
+
+      document.getElementById('race-measurement-note').textContent =
+        `Browser JS benchmark using ${raceClockName}. Raw clock resolution: ${formatResolution(clockResolutionMs)}; ` +
+        `per-invocation measurement quantum is normalized across each batch. Five independent batches are sampled when measurable; zero-duration samples are not treated as actual zero-time results.`;
+
+      document.getElementById('race-cards').innerHTML = results.map((result, index) => {
+        const isWinner = result.rank === 1;
+        const tiedWinner = isWinner && winners.length > 1;
+        const badgeClass = result.rank === 1
+          ? 'bg-amber-400/15 text-amber-200 border-amber-300/40'
+          : result.rank === 2
+            ? 'bg-slate-300/10 text-slate-200 border-slate-300/30'
+            : result.rank === 3
+              ? 'bg-orange-400/10 text-orange-200 border-orange-300/30'
+              : 'bg-slate-800/70 text-slate-400 border-slate-700';
+        const place = result.rank ? `${placeBadge(result.rank)} ${tiedWinner ? 'Tied ' : ''}${placeLabel(result.rank)}` : 'Not ranked';
+        const factorText = result.found ? `Factor found: ${result.factor}` : 'No factor found within the iteration cap';
+        const runtimeText = Number.isFinite(result.runtimeMs)
+          ? `${formatRuntime(result.runtimeMs)} / call`
+          : 'Unavailable at timer resolution';
+        return `
+          <div class="${isWinner ? 'race-winner border-amber-400/70' : 'glass-card border border-slate-800/80 transition duration-300 hover:border-slate-600'} rounded-2xl p-6" style="animation-delay:${index * 90}ms">
+            <div class="flex items-center justify-between gap-3 mb-3">
+              <h4 class="font-semibold text-white text-sm">${result.name}</h4>
+              <span class="shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border ${badgeClass}">${place}</span>
+            </div>
+            <div class="text-xs text-slate-400 font-mono mb-3">Target N: <span class="text-slate-200">${n}</span></div>
+            <div class="font-mono text-base font-semibold ${result.found ? 'text-cyan-300' : 'text-amber-300'} mb-3">${factorText}</div>
+            <div class="text-xs text-slate-400 space-y-1.5 font-mono">
+              <div>Iterations: <span class="text-slate-200">${Number.isFinite(result.iterations) ? result.iterations.toLocaleString() : 'Unavailable'}</span></div>
+              <div>Median runtime: <span class="text-slate-200">${runtimeText}</span></div>
+              <div>Timer quantum: <span class="text-slate-200">~${formatResolution(result.resolutionMs)} / call</span> <span class="text-slate-500">(${result.batchSize} calls per sample)</span></div>
+              <div>Ranking: <span class="text-slate-200">${result.rank ? placeLabel(result.rank) : result.found ? 'Timing unavailable' : 'No successful factor'}</span></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const summary = document.getElementById('race-winner-summary');
+      const fastestMeasured = measuredResults.filter(result => result.runtimeMs === fastestMeasuredMs);
+      const winnersText = winners.length ? winners.map(result => result.name).join(' & ') : 'No eligible winner';
+      const fastestText = fastestMeasured.length
+        ? `${fastestMeasured.map(result => result.name).join(' & ')} (${formatRuntime(fastestMeasuredMs)} / call)`
+        : 'No runtime could be measured';
+      const lowestIterationsText = lowestIterations.length
+        ? `${lowestIterations.map(result => result.name).join(' & ')} (${formatIterationCount(lowestIterations[0].iterations)})`
+        : 'No successful factorization';
+
+      let rankingExplanation;
+      if (!winners.length) {
+        rankingExplanation = 'No algorithm returned a factor, so no winner is declared.';
+      } else if (ranking.mode === 'iterations-only') {
+        rankingExplanation = 'Runtime samples were unavailable at the browser timer resolution; successful runs are ranked by iteration count only.';
+      } else {
+        const topTimeGroup = ranking.measured.filter(result => timingsIndistinguishable(result, ranking.measured[0]));
+        if (topTimeGroup.length > 1) {
+          rankingExplanation = `The top runtimes fall within the effective measurement resolution (${formatResolution(Math.max(...topTimeGroup.map(result => result.resolutionMs || 0)))} per invocation); iteration count breaks that near-tie. Equal iteration counts within this group share a place.`;
+        } else {
+          rankingExplanation = 'Successful algorithms are ranked by median runtime; iteration count is used only when runtimes are indistinguishable within measured clock resolution.';
+        }
+      }
+
+      const runtimeComparison = results.map(result => {
+        const timing = Number.isFinite(result.runtimeMs) ? `${formatRuntime(result.runtimeMs)} / call` : 'unavailable';
+        const relative = Number.isFinite(result.runtimeMs) && fastestMeasuredMs > 0
+          ? result.runtimeMs === fastestMeasuredMs
+            ? 'fastest measured'
+            : timingsIndistinguishable(result, fastestMeasured[0])
+              ? 'within timer resolution'
+              : `${((result.runtimeMs / fastestMeasuredMs - 1) * 100).toFixed(1)}% slower`
+          : '';
+        return `<div class="flex items-center justify-between gap-3 rounded-lg bg-slate-950/50 border border-slate-800 px-3 py-2 text-xs"><span class="text-slate-300">${result.name}</span><span class="text-right font-mono text-slate-200">${timing}${relative ? ` · ${relative}` : ''}</span></div>`;
+      }).join('');
+      const iterationComparison = results.map(result =>
+        `<div class="flex items-center justify-between gap-3 rounded-lg bg-slate-950/50 border border-slate-800 px-3 py-2 text-xs"><span class="text-slate-300">${result.name}</span><span class="font-mono text-slate-200">${formatIterationCount(result.iterations)}</span></div>`
+      ).join('');
+
+      summary.innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 text-amber-200 text-xs font-bold uppercase tracking-wider mb-2"><span>🏆</span> Overall first place</div>
+            <h3 class="text-xl sm:text-2xl font-bold text-white">${winnersText}</h3>
+            <p class="text-sm text-slate-400 mt-2 max-w-3xl">${rankingExplanation}</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:min-w-[540px]">
+            <div class="rounded-xl bg-slate-950/55 border border-slate-700/60 p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Fastest measured</div>
+              <div class="font-mono text-sm font-semibold text-cyan-200 mt-1">${fastestText}</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/55 border border-slate-700/60 p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Fewest iterations (factor found)</div>
+              <div class="font-mono text-sm font-semibold text-white mt-1">${lowestIterationsText}</div>
+            </div>
+            <div class="rounded-xl bg-slate-950/55 border border-slate-700/60 p-3">
+              <div class="text-[10px] uppercase tracking-wider text-slate-500">Winner runtime</div>
+              <div class="font-mono text-sm font-semibold text-emerald-300 mt-1">${winners.length ? winners.map(result => formatRuntime(result.runtimeMs)).join(' / ') : '—'}</div>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mt-5 border-t border-slate-800 pt-5">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Runtime comparison</div>
+            <div class="space-y-2">${runtimeComparison}</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-2">Iteration comparison</div>
+            <div class="space-y-2">${iterationComparison}</div>
+          </div>
+        </div>
+      `;
+      summary.classList.remove('hidden');
+
+      raceCharts.forEach(chart => chart.destroy());
+      const labels = results.map(result => result.name);
+      const chartColors = results.map((result, index) => result.rank
+        ? result.rank === 1 ? '#fbbf24' : result.rank === 2 ? '#cbd5e1' : result.rank === 3 ? '#c08457' : '#64748b'
+        : '#64748b');
+      const borderColors = results.map(result => result.rank === 1 ? '#fde68a' : '#94a3b8');
+      const chartBaseOptions = {
+        responsive: true,
+        maintainAspectRatio: true,
+        layout: { padding: { top: 24 } },
+        plugins: {
+          legend: { display: false }
+        },
+        scales: {
+          x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(51,65,85,0.3)' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(51,65,85,0.3)' } }
+        }
+      };
+      const iterationsCtx = document.getElementById('raceIterationsChart').getContext('2d');
+      const runtimeCtx = document.getElementById('raceRuntimeChart').getContext('2d');
+      const runtimeData = results.map(result => Number.isFinite(result.runtimeMs) && result.runtimeMs > 0 ? result.runtimeMs : null);
+      const positiveRuntimeData = runtimeData.filter(Number.isFinite);
+      const hasRuntimeData = positiveRuntimeData.length > 0;
+      document.getElementById('race-runtime-empty').classList.toggle('hidden', hasRuntimeData);
+      raceCharts = [
+        new Chart(iterationsCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Iterations',
+              data: results.map(result => Number.isFinite(result.iterations) ? result.iterations : null),
+              backgroundColor: chartColors,
+              borderColor: borderColors,
+              borderWidth: 1,
+              borderRadius: 8,
+              maxBarThickness: 72
+            }]
+          },
+          options: {
+            ...chartBaseOptions,
+            plugins: {
+              ...chartBaseOptions.plugins,
+              tooltip: {
+                callbacks: {
+                  label(context) {
+                    const value = results[context.dataIndex].iterations;
+                    return Number.isFinite(value) ? `Iterations: ${value.toLocaleString()}` : 'Iterations: unavailable';
+                  }
+                }
+              }
+            },
+            scales: {
+              ...chartBaseOptions.scales,
+              y: { ...chartBaseOptions.scales.y, beginAtZero: true, suggestedMax: Math.max(...results.map(result => result.iterations || 0)) * 1.15 }
+            }
+          },
+          plugins: [raceValueLabels]
+        }),
+        new Chart(runtimeCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Median runtime per invocation',
+              data: runtimeData,
+              backgroundColor: chartColors,
+              borderColor: borderColors,
+              borderWidth: 1,
+              borderRadius: 8,
+              maxBarThickness: 72
+            }]
+          },
+          options: {
+            ...chartBaseOptions,
+            plugins: {
+              ...chartBaseOptions.plugins,
+              tooltip: {
+                callbacks: {
+                  label(context) {
+                    const result = results[context.dataIndex];
+                    return Number.isFinite(result.runtimeMs)
+                      ? `Median: ${result.runtimeMs.toPrecision(9)} ms/call · ${formatRuntime(result.runtimeMs)} · ${result.validSamples}/${RACE_SAMPLE_COUNT} measured batches · batch size ${result.batchSize}`
+                      : 'Median runtime: unavailable at timer resolution';
+                  }
+                }
+              }
+            },
+            scales: {
+              ...chartBaseOptions.scales,
+              y: {
+                ...chartBaseOptions.scales.y,
+                type: hasRuntimeData ? 'logarithmic' : 'linear',
+                min: hasRuntimeData ? Math.max(Number.MIN_VALUE, Math.min(...positiveRuntimeData) / 2) : undefined,
+                ticks: { color: '#94a3b8', callback: value => formatRuntime(Number(value)) }
+              }
+            }
+          },
+          plugins: [raceValueLabels]
+        })
+      ];
+    }
+
+    // ==================== LIVE ALGORITHM SIMULATION ====================
+    const LIVE_ALGORITHMS = [
+      { id: 'fermat', name: "Fermat's Method", shortName: 'Fermat' },
+      { id: 'rho', name: "Pollard's Rho", shortName: 'Rho' },
+      { id: 'pminus1', name: "Pollard's p − 1", shortName: 'p − 1' }
+    ];
+    const LIVE_TRACE_LIMIT = 1500;
+    const LIVE_BASE_DELAY_MS = 200;
+    let liveSessions = new Map();
+    let liveTrace = [];
+    let liveTraceSequence = 0;
+    let liveSelectedTraceId = null;
+    let liveMode = 'idle';
+    let liveFinishOrder = [];
+    let liveConfig = null;
+
+    function liveStatusLabel(status) {
+      const labels = {
+        starting: 'Starting',
+        running: 'Running',
+        found: 'Factor found',
+        'budget-exhausted': 'Limit reached',
+        'no-factor': 'No factor',
+        timeout: 'Timed out',
+        'work-limit': 'Work limit',
+        error: 'Error',
+        stopped: 'Stopped'
+      };
+      return labels[status] || status;
+    }
+
+    function setLiveStatus(text, tone = 'neutral') {
+      const element = document.getElementById('live-status');
+      element.textContent = text;
+      const tones = {
+        neutral: 'bg-slate-800 text-slate-300 border-slate-700',
+        active: 'bg-cyan-500/10 text-cyan-200 border-cyan-500/30',
+        success: 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30',
+        warning: 'bg-amber-500/10 text-amber-200 border-amber-500/30',
+        error: 'bg-rose-500/10 text-rose-200 border-rose-500/30'
+      };
+      element.className = `self-start text-[11px] font-semibold px-2.5 py-1 rounded-full border ${tones[tone] || tones.neutral}`;
+    }
+
+    function formatLiveResolution(ms) {
+      if (!Number.isFinite(ms) || ms <= 0) return 'unavailable';
+      const microseconds = ms * 1000;
+      return microseconds < 1
+        ? `${(microseconds * 1000).toPrecision(3)} ns`
+        : `${microseconds.toPrecision(3)} µs`;
+    }
+
+    function formatLiveRuntime(ms, resolutionMs) {
+      if (!Number.isFinite(ms)) return 'Unavailable';
+      if (ms === 0 || (Number.isFinite(resolutionMs) && ms < resolutionMs)) {
+        return `Below clock resolution (${formatLiveResolution(resolutionMs)})`;
+      }
+      return ms < 1 ? `${(ms * 1000).toPrecision(4)} µs` : `${ms.toPrecision(6)} ms`;
+    }
+
+    function setLiveText(id, value) {
+      document.getElementById(id).textContent = value === null || value === undefined || value === ''
+        ? '—'
+        : String(value);
+    }
+
+    function setLiveBadge(algorithm, status) {
+      const badge = document.getElementById(`live-${algorithm}-status`);
+      badge.textContent = liveStatusLabel(status);
+      const tone = status === 'found'
+        ? 'bg-emerald-500/15 text-emerald-300'
+        : status === 'error' || status === 'timeout' || status === 'work-limit'
+          ? 'bg-rose-500/15 text-rose-300'
+          : status === 'budget-exhausted' || status === 'no-factor' || status === 'stopped'
+            ? 'bg-amber-500/15 text-amber-300'
+            : 'bg-cyan-500/10 text-cyan-200';
+      badge.className = `text-[10px] font-semibold px-2 py-1 rounded-full ${tone}`;
+    }
+
+    function renderLivePanel(record) {
+      const algorithm = record.algorithm;
+      const event = record.lastEvent || {};
+      const badgeStatus = record.status === 'running' && (event.action === 'cycle-collapse' || event.status === 'degenerate')
+        ? 'running'
+        : record.status;
+      setLiveBadge(algorithm, badgeStatus);
+      setLiveText(`live-${algorithm}-iteration`, Number.isFinite(record.iterations) ? record.iterations.toLocaleString() : '0');
+      const runtimeElement = document.getElementById(`live-${algorithm}-runtime`);
+      runtimeElement.textContent = formatLiveRuntime(record.elapsedMs, record.clockResolutionMs);
+      runtimeElement.title = Number.isFinite(record.elapsedMs)
+        ? `Unrounded active worker compute time: ${record.elapsedMs.toPrecision(12)} ms; clock resolution: ${formatLiveResolution(record.clockResolutionMs)}. Playback and pause waits are excluded.`
+        : 'No timing measurement is available yet.';
+
+      const card = document.getElementById(`live-card-${algorithm}`);
+      card.classList.toggle('live-found', record.status === 'found');
+      card.classList.toggle('live-first-place', record.rank === 1);
+
+      if (algorithm === 'fermat') {
+        setLiveText('live-fermat-a', event.a);
+        setLiveText('live-fermat-difference', event.difference !== undefined
+          ? `${event.aSquared} − ${liveConfig ? liveConfig.n : 'N'} = ${event.difference}`
+          : null);
+        setLiveText('live-fermat-square', typeof event.isPerfectSquare === 'boolean' ? (event.isPerfectSquare ? 'Yes' : 'No') : null);
+        setLiveText('live-fermat-b', event.b);
+        setLiveText('live-fermat-pair', event.candidatePair
+          ? `${event.candidatePair.left} × ${event.candidatePair.right}`
+          : event.factor && event.cofactor ? `${event.factor} × ${event.cofactor}` : null);
+        const progress = liveConfig && liveConfig.maxIterations > 0
+          ? Math.min(100, (record.iterations / liveConfig.maxIterations) * 100)
+          : 0;
+        document.getElementById('live-fermat-progress').style.width = `${progress}%`;
+        setLiveText('live-fermat-progress-label', `${record.iterations || 0} / ${liveConfig ? liveConfig.maxIterations.toLocaleString() : '—'}`);
+      } else if (algorithm === 'rho') {
+        setLiveText('live-rho-attempt', event.attempt
+          ? `${event.attempt} · c = ${event.c}`
+          : null);
+        setLiveText('live-rho-xy', event.x !== undefined && event.y !== undefined ? `x = ${event.x} · y = ${event.y}` : null);
+        setLiveText('live-rho-f', event.fOfX !== undefined ? `${event.fOfX} · ${event.fOfY} · ${event.fOfFY}` : null);
+        setLiveText('live-rho-difference', event.difference);
+        setLiveText('live-rho-gcd', event.gcdInput !== undefined ? `gcd(${event.gcdInput}, N) = ${event.gcd}` : null);
+        setLiveText('live-rho-pair', event.factor && event.cofactor ? `${event.factor} × ${event.cofactor}` : null);
+        const totalBudget = liveConfig ? liveConfig.maxIterations * 8 : 0;
+        const progress = totalBudget > 0 ? Math.min(100, (record.iterations / totalBudget) * 100) : 0;
+        document.getElementById('live-rho-progress').style.width = `${progress}%`;
+        setLiveText('live-rho-progress-label', `${record.iterations || 0} / ${totalBudget ? totalBudget.toLocaleString() : '—'} (up to 8 attempts)`);
+      } else {
+        setLiveText('live-pminus1-base-prime', event.base !== undefined
+          ? `a = ${event.base}${event.prime !== undefined ? ` · p = ${event.prime}` : ''}`
+          : null);
+        setLiveText('live-pminus1-exponent', event.exponent !== undefined && event.exponent !== null
+          ? `${event.residueBefore}^${event.exponent} mod N`
+          : null);
+        setLiveText('live-pminus1-residue', event.residue);
+        setLiveText('live-pminus1-bound', event.smoothnessBound);
+        setLiveText('live-pminus1-gcd', event.gcd !== undefined && event.gcd !== null && event.gcdInput !== null
+          ? `gcd(${event.gcdInput}, N) = ${event.gcd}`
+          : event.gcd !== undefined && event.gcd !== null ? `gcd = ${event.gcd}` : null);
+        setLiveText('live-pminus1-ops', event.totalModularMultiplications !== undefined
+          ? `${event.modularMultiplications} this step · ${event.totalModularMultiplications} total`
+          : event.modularMultiplications);
+        setLiveText('live-pminus1-pair', event.factor && event.cofactor ? `${event.factor} × ${event.cofactor}` : null);
+        const baseLimit = 5;
+        const operationFraction = Number.isFinite(event.operationIndex) && Number.isFinite(event.operationsPerBase) && event.operationsPerBase > 0
+          ? event.operationIndex / event.operationsPerBase
+          : 0;
+        const progress = Math.min(100, (((Math.max(1, record.iterations || 1) - 1) + operationFraction) / baseLimit) * 100);
+        document.getElementById('live-pminus1-progress').style.width = `${progress}%`;
+        setLiveText('live-pminus1-progress-label', `Base ${record.iterations || 0} / ${baseLimit} · operation ${event.operationIndex || 0} / ${event.operationsPerBase || '—'}`);
+      }
+    }
+
+    function liveTraceLabel(entry) {
+      const event = entry.event;
+      const algorithm = LIVE_ALGORITHMS.find(item => item.id === entry.algorithm);
+      const step = event.operation === 'prime-power'
+        ? `base ${event.iteration}, p=${event.prime}`
+        : event.operation === 'stage-one-gcd'
+          ? `base ${event.iteration}, GCD`
+          : event.operation === 'base-gcd'
+            ? `base ${event.iteration}, base GCD`
+            : `iteration ${event.iteration}`;
+      return `#${entry.id} ${algorithm ? algorithm.shortName : entry.algorithm} · ${step}`;
+    }
+
+    function renderLiveTimeline() {
+      const timeline = document.getElementById('live-timeline');
+      timeline.replaceChildren();
+      const visibleEntries = liveTrace.slice(-24);
+      if (!visibleEntries.length) {
+        const empty = document.createElement('span');
+        empty.className = 'text-xs text-slate-500';
+        empty.textContent = 'Trace events will appear here after the race starts.';
+        timeline.append(empty);
+      } else {
+        for (const entry of visibleEntries) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.traceId = String(entry.id);
+          button.textContent = liveTraceLabel(entry);
+          button.title = `Measured active compute: ${Number.isFinite(entry.event.elapsedMs) ? entry.event.elapsedMs.toPrecision(12) : 'unavailable'} ms`;
+          button.className = entry.id === liveSelectedTraceId
+            ? 'shrink-0 rounded-lg border border-cyan-400/50 bg-cyan-500/10 px-3 py-2 text-[10px] font-mono text-cyan-100'
+            : 'shrink-0 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-[10px] font-mono text-slate-400 hover:border-slate-600';
+          timeline.append(button);
+        }
+      }
+      document.getElementById('live-previous').disabled = liveTrace.findIndex(entry => entry.id === liveSelectedTraceId) <= 0;
+    }
+
+    function explainLiveEvent(entry) {
+      const event = entry.event;
+      const algorithm = entry.algorithm;
+      const lines = [];
+      if (event.action === 'input-domain') {
+        lines.push(event.explanation);
+        lines.push('Next: choose N ≥ 4 to run the factor-search loops; no factor is claimed for this input.');
+      } else if (algorithm === 'fermat') {
+        if (event.action === 'even-input-shortcut') {
+          lines.push('Calculation: check N mod 2. Because N is even, the algorithm returns the exact split 2 × (N / 2) without entering Fermat’s search loop.');
+          lines.push('Next: this algorithm is complete for this input.');
+        } else {
+          lines.push(`Calculation: a² − N = ${event.aSquared} − N = ${event.difference}; b = floor(sqrt(a² − N)) = ${event.b}.`);
+          lines.push(`Result: ${event.isPerfectSquare ? 'b² equals a² − N, so N = (a − b)(a + b).' : 'b² does not equal a² − N, so this a cannot produce a difference-of-squares factorization.'}`);
+          lines.push(`Why: Fermat searches from ceil(sqrt(N)) because any odd factor pair can be written as two squares' difference. ${event.isPerfectSquare ? 'This gives the candidate pair ' + event.candidatePair.left + ' × ' + event.candidatePair.right + '.' : 'The next step increments a by one and repeats the exact-square check.'}`);
+        }
+      } else if (algorithm === 'rho') {
+        lines.push(`Calculation: use f(z) = (z² + c) mod N with c = ${event.c}. The tortoise advances once to x = ${event.x}; the hare advances twice to y = ${event.y}.`);
+        lines.push(`GCD: |x − y| = ${event.difference}, so gcd(|x − y|, N) = ${event.gcd}.`);
+        lines.push(event.gcd === '1'
+          ? 'Meaning: the GCD is 1, so this iteration reveals no factor; continue the same walk.'
+          : event.action === 'cycle-collapse'
+            ? 'Meaning: the GCD equals N, so this walk has collapsed; restart with the next polynomial constant.'
+            : `Meaning: the GCD is a proper divisor, yielding ${event.factor} × ${event.cofactor}.`);
+        lines.push(event.gcd === '1'
+          ? 'Next: advance x once and y twice again, then compute the next GCD.'
+          : event.action === 'cycle-collapse'
+            ? 'Next: start the next Rho attempt with a new polynomial.'
+            : 'Next: this attempt is finished.');
+      } else {
+        if (event.operation === 'base-gcd') {
+          lines.push(`Calculation: begin with base a = ${event.base} and compute gcd(a, N) = ${event.gcd}.`);
+          lines.push(event.factor
+            ? `Meaning: the base already shares a nontrivial divisor with N, giving ${event.factor} × ${event.cofactor}.`
+            : 'Meaning: the base is coprime to N, so p−1 stage one can proceed with prime-power modular exponentiation.');
+        } else if (event.operation === 'prime-power') {
+          lines.push(`Calculation: residue ← residue^${event.exponent} mod N, where ${event.exponent} is the largest power of prime ${event.prime} not exceeding B = ${event.smoothnessBound}.`);
+          lines.push(`Result: the new modular residue is ${event.residue}; this exponentiation used ${event.modularMultiplications} modular multiplications.`);
+          lines.push('Why: multiplying these prime powers into the exponent makes it divisible by smooth values of p−1. After the prime powers are applied, the algorithm tests gcd(residue − 1, N).');
+        } else if (event.operation === 'stage-one-gcd') {
+          lines.push(`Calculation: compute gcd(residue − 1, N) = gcd(${event.gcdInput}, N) = ${event.gcd}.`);
+          lines.push(event.factor
+            ? `Meaning: the GCD is a proper divisor, yielding ${event.factor} × ${event.cofactor}.`
+            : event.status === 'degenerate'
+              ? 'Meaning: the GCD equals N, so this base is degenerate; try the next base.'
+              : 'Meaning: the GCD is 1, so this base did not expose a factor.');
+          lines.push(event.factor ? 'Next: this algorithm is complete for this input.' : 'Next: start the next base, unless the configured base limit is exhausted.');
+        } else {
+          lines.push(event.explanation || 'This base is skipped by the algorithm.');
+        }
+      }
+      return lines.join('\n');
+    }
+
+    function selectLiveTrace(id) {
+      const entry = liveTrace.find(item => item.id === id);
+      if (!entry) return;
+      liveSelectedTraceId = id;
+      document.getElementById('live-explanation').textContent = explainLiveEvent(entry);
+      const state = document.getElementById('live-event-state');
+      state.textContent = JSON.stringify(entry.event, null, 2);
+      state.classList.remove('hidden');
+      renderLiveTimeline();
+      updateLiveControls();
+    }
+
+    function appendLiveTrace(algorithm, event) {
+      const entry = { id: ++liveTraceSequence, algorithm, event };
+      liveTrace.push(entry);
+      if (liveTrace.length > LIVE_TRACE_LIMIT) liveTrace.shift();
+      liveSelectedTraceId = entry.id;
+      selectLiveTrace(entry.id);
+    }
+
+    function renderLiveProgressTimeline() {
+      const container = document.getElementById('live-progress-timeline');
+      container.replaceChildren();
+      for (const item of LIVE_ALGORITHMS) {
+        const record = liveSessions.get(item.id);
+        const row = document.createElement('div');
+        row.className = 'rounded-xl border border-slate-800 bg-slate-950/50 p-3';
+        const title = document.createElement('div');
+        title.className = 'flex items-center justify-between gap-2 text-[10px]';
+        const name = document.createElement('span');
+        name.className = 'text-slate-300';
+        name.textContent = item.shortName;
+        const count = document.createElement('span');
+        count.className = 'font-mono text-slate-500';
+
+        let progress = 0;
+        if (!record) {
+          count.textContent = 'Not started';
+        } else if (item.id === 'pminus1') {
+          const event = record.lastEvent || {};
+          const operationFraction = Number.isFinite(event.operationIndex) && Number.isFinite(event.operationsPerBase) && event.operationsPerBase > 0
+            ? event.operationIndex / event.operationsPerBase
+            : 0;
+          progress = Math.min(100, (((Math.max(1, record.iterations || 1) - 1) + operationFraction) / 5) * 100);
+          count.textContent = `base ${record.iterations || 0}/5 · ${liveStatusLabel(record.status)}`;
+        } else {
+          const budget = item.id === 'rho'
+            ? liveConfig.maxIterations * 8
+            : liveConfig.maxIterations;
+          progress = budget > 0 ? Math.min(100, ((record.iterations || 0) / budget) * 100) : 0;
+          count.textContent = `${(record.iterations || 0).toLocaleString()} / ${budget.toLocaleString()} · ${liveStatusLabel(record.status)}`;
+        }
+        title.append(name, count);
+        const track = document.createElement('div');
+        track.className = 'mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden';
+        const bar = document.createElement('div');
+        bar.className = `h-full transition-all duration-200 ${item.id === 'fermat' ? 'bg-cyan-500' : item.id === 'rho' ? 'bg-violet-500' : 'bg-amber-500'}`;
+        bar.style.width = `${progress}%`;
+        track.append(bar);
+        row.append(title, track);
+        container.append(row);
+      }
+    }
+
+    function scheduleLiveAdvance(record, immediate = false) {
+      const mayAdvance = liveMode === 'running' || (immediate && liveMode === 'paused');
+      if (record.done || !record.awaiting || !mayAdvance) return;
+      clearTimeout(record.advanceTimer);
+      const speed = Number(document.getElementById('live-speed').value) || 1;
+      const delay = immediate ? 0 : LIVE_BASE_DELAY_MS / speed;
+      record.advanceTimer = setTimeout(() => {
+        record.advanceTimer = null;
+        const stillAllowed = liveMode === 'running' || (immediate && liveMode === 'paused');
+        if (!stillAllowed || record.done || !record.awaiting) return;
+        record.awaiting = false;
+        record.worker.postMessage({ type: 'advance' });
+      }, delay);
+    }
+
+    function updateLiveControls() {
+      const active = Array.from(liveSessions.values()).some(record => !record.done);
+      document.getElementById('live-pause').disabled = !active || liveMode !== 'running';
+      document.getElementById('live-resume').disabled = !active || liveMode !== 'paused';
+      document.getElementById('live-next').disabled = !active || liveMode !== 'paused';
+      document.getElementById('live-stop').disabled = !active;
+      const selectedIndex = liveTrace.findIndex(entry => entry.id === liveSelectedTraceId);
+      document.getElementById('live-previous').disabled = selectedIndex <= 0;
+    }
+
+    function handleLiveWorkerMessage(record, message) {
+      if (message.type === 'started') {
+        record.status = 'running';
+        renderLivePanel(record);
+        renderLiveProgressTimeline();
+        return;
+      }
+
+      if (message.type === 'step') {
+        record.status = 'running';
+        record.lastEvent = message;
+        record.iterations = Number(message.iteration) || 0;
+        record.elapsedMs = message.elapsedMs;
+        record.clockResolutionMs = message.clockResolutionMs;
+        record.awaiting = true;
+        appendLiveTrace(record.algorithm, message);
+        renderLivePanel(record);
+        renderLiveProgressTimeline();
+        if (liveMode === 'running') scheduleLiveAdvance(record);
+        else if (record.pendingAdvances > 0) {
+          record.pendingAdvances--;
+          scheduleLiveAdvance(record, true);
+        }
+        updateLiveControls();
+        return;
+      }
+
+      if (message.type === 'done') {
+        clearTimeout(record.advanceTimer);
+        record.advanceTimer = null;
+        record.awaiting = false;
+        record.done = true;
+        record.status = message.status || 'error';
+        if (Number.isFinite(message.iterations)) record.iterations = message.iterations;
+        if (Number.isFinite(message.elapsedMs)) record.elapsedMs = message.elapsedMs;
+        if (Number.isFinite(message.clockResolutionMs)) record.clockResolutionMs = message.clockResolutionMs;
+        record.factor = message.factor || null;
+        record.cofactor = message.cofactor || null;
+        record.reason = message.reason || null;
+        record.completionOrder = liveFinishOrder.length + 1;
+        liveFinishOrder.push(record.algorithm);
+        record.worker.terminate();
+        renderLivePanel(record);
+        renderLiveProgressTimeline();
+        updateLiveFirstFinished();
+        if (message.status === 'error') setLiveStatus('Worker error', 'error');
+        if (Array.from(liveSessions.values()).every(item => item.done)) {
+          liveMode = 'finished';
+          const failed = Array.from(liveSessions.values()).some(item => item.status === 'error');
+          const limited = Array.from(liveSessions.values()).some(item => ['timeout', 'work-limit', 'budget-exhausted'].includes(item.status));
+          setLiveStatus(failed ? 'Completed with errors' : limited ? 'Completed with limits' : 'Completed', failed ? 'error' : limited ? 'warning' : 'success');
+          renderLiveWinnerSummary();
+        }
+        updateLiveControls();
+      }
+    }
+
+    function updateLiveFirstFinished() {
+      const element = document.getElementById('live-first-finished');
+      if (!liveFinishOrder.length) {
+        element.textContent = 'First algorithm completed: —';
+        return;
+      }
+      const first = liveSessions.get(liveFinishOrder[0]);
+      const definition = LIVE_ALGORITHMS.find(item => item.id === first.algorithm);
+      element.textContent = `First algorithm completed in trace order: ${definition.name} · ${liveStatusLabel(first.status)}${first.factor ? ` · ${first.factor} × ${first.cofactor}` : ''}`;
+    }
+
+    function liveRankWinners(records) {
+      const successful = records.filter(record => record.status === 'found' && record.factor);
+      if (!successful.length) return { winners: [], explanation: 'No algorithm found a non-trivial factor. A search limit or no-factor result is not a primality proof.' };
+      const measured = successful.filter(record => Number.isFinite(record.elapsedMs));
+      if (!measured.length) {
+        const fewest = Math.min(...successful.map(record => record.iterations));
+        return {
+          winners: successful.filter(record => record.iterations === fewest),
+          explanation: 'Worker runtimes were unavailable, so successful algorithms are compared by actual iteration count; equal counts share first place.'
+        };
+      }
+
+      const fastestMs = Math.min(...measured.map(record => record.elapsedMs));
+      const nearFastest = measured.filter(record => {
+        const resolution = Math.max(...measured.map(other => other.clockResolutionMs || 0));
+        // This is only floating-point comparison slack, not a timing adjustment.
+        const floatingPointSlackMs = 1e-9;
+        return Math.abs(record.elapsedMs - fastestMs) <= resolution + floatingPointSlackMs;
+      });
+      if (nearFastest.length > 1) {
+        const fewestIterations = Math.min(...nearFastest.map(record => record.iterations));
+        const winners = nearFastest.filter(record => record.iterations === fewestIterations);
+        return {
+          winners,
+          explanation: `Active compute times within the measured clock resolution (${formatLiveResolution(Math.max(...nearFastest.map(record => record.clockResolutionMs || 0)))} ) are indistinguishable; the lower actual iteration count breaks that near-tie. Equal iteration counts share first place.`
+        };
+      }
+      return {
+        winners: nearFastest,
+        explanation: 'First place is determined by unrounded active worker compute time; iteration count is used only when runtimes are indistinguishable within measured clock resolution.'
+      };
+    }
+
+    function renderLiveWinnerSummary() {
+      const records = Array.from(liveSessions.values());
+      const result = liveRankWinners(records);
+      for (const record of records) {
+        record.rank = result.winners.includes(record) ? 1 : null;
+        renderLivePanel(record);
+      }
+      const summary = document.getElementById('live-winner-summary');
+      summary.classList.remove('hidden');
+      summary.classList.add('race-winner');
+      if (!result.winners.length) {
+        summary.innerHTML = `
+          <div class="text-amber-200 text-xs font-bold uppercase tracking-wider mb-2">Race complete · no winner</div>
+          <h3 class="text-lg font-bold text-white">No non-trivial factor was found</h3>
+          <p class="text-sm text-slate-400 mt-2">${result.explanation}</p>
+        `;
+        return;
+      }
+
+      const tied = result.winners.length > 1;
+      const fastestName = result.winners.map(record => LIVE_ALGORITHMS.find(item => item.id === record.algorithm).name).join(' & ');
+      const cards = records.map(record => {
+        const definition = LIVE_ALGORITHMS.find(item => item.id === record.algorithm);
+        const timing = record.status === 'found' ? formatLiveRuntime(record.elapsedMs, record.clockResolutionMs) : liveStatusLabel(record.status);
+        const iterations = record.status === 'found' ? record.iterations.toLocaleString() : '—';
+        return `<div class="rounded-xl bg-slate-950/55 border border-slate-700/60 p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-500">${definition.name}</div>
+          <div class="font-mono text-sm font-semibold ${record.rank === 1 ? 'text-emerald-300' : 'text-slate-200'} mt-1">${timing}</div>
+          <div class="text-[10px] text-slate-500 mt-1">${iterations} iterations${record.rank === 1 ? ' · first place' : ''}</div>
+        </div>`;
+      }).join('');
+      summary.innerHTML = `
+        <div class="flex items-start gap-3">
+          <span class="text-xl" aria-hidden="true">${tied ? '🏆' : '🏆'}</span>
+          <div class="min-w-0">
+            <div class="text-emerald-200 text-xs font-bold uppercase tracking-wider mb-1">${tied ? 'Shared first place' : 'Fastest traced algorithm'}</div>
+            <h3 class="text-xl sm:text-2xl font-bold text-white">${fastestName}</h3>
+            <p class="text-sm text-slate-400 mt-2">${result.explanation}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">${cards}</div>
+        <p class="text-[10px] text-slate-500 mt-4">Times are measured inside instrumented BigInt workers and exclude deliberate pause/playback waits. This trace is a browser execution, not a native C benchmark.</p>
+      `;
+    }
+
+    function startLiveRace() {
+      const rawN = document.getElementById('live-n').value.trim();
+      const maxIterations = Number(document.getElementById('live-iters').value);
+      const smoothnessBound = Number(document.getElementById('live-bound').value);
+      if (!/^\d+$/.test(rawN) || rawN.length > 256 || BigInt(rawN) < 2n) {
+        alert('Enter a positive integer from 2 to 256 decimal digits.');
+        return;
+      }
+      if (!Number.isSafeInteger(maxIterations) || maxIterations < 1 || maxIterations > 300000) {
+        alert('The iteration limit must be from 1 to 300,000.');
+        return;
+      }
+      if (!Number.isSafeInteger(smoothnessBound) || smoothnessBound < 2 || smoothnessBound > 100000) {
+        alert('The p − 1 smoothness bound must be from 2 to 100,000.');
+        return;
+      }
+
+      stopLiveWorkers(false);
+      clearLiveOutput();
+      liveMode = 'running';
+      liveConfig = { maxIterations, smoothnessBound, n: rawN };
+      setLiveStatus('Running', 'active');
+      document.getElementById('live-winner-summary').classList.add('hidden');
+      document.getElementById('live-winner-summary').classList.remove('race-winner');
+      document.getElementById('live-measurement-note').textContent =
+        `All workers use the same N = ${rawN}. Fermat and Rho are capped at ${maxIterations.toLocaleString()} iterations per attempt; Rho uses 8 attempts. Pollard p − 1 uses B = ${smoothnessBound.toLocaleString()} and at most 5 bases. Next Iteration advances one actual trace event; for p − 1, that is one prime-power operation.`;
+
+      try {
+        for (const item of LIVE_ALGORITHMS) {
+          const worker = new Worker('live-race-worker.js');
+          const record = {
+            algorithm: item.id,
+            worker,
+            status: 'starting',
+            iterations: 0,
+            elapsedMs: null,
+            clockResolutionMs: null,
+            lastEvent: null,
+            factor: null,
+            cofactor: null,
+            done: false,
+            awaiting: false,
+            pendingAdvances: 0,
+            advanceTimer: null,
+            rank: null
+          };
+          liveSessions.set(item.id, record);
+          worker.onmessage = event => handleLiveWorkerMessage(record, event.data);
+          worker.onerror = event => {
+            event.preventDefault();
+            clearTimeout(record.advanceTimer);
+            record.done = true;
+            record.status = 'error';
+            record.reason = event.message || 'Worker execution failed.';
+            record.worker.terminate();
+            renderLivePanel(record);
+            renderLiveProgressTimeline();
+            if (Array.from(liveSessions.values()).every(session => session.done)) {
+              liveMode = 'finished';
+              setLiveStatus('Worker error', 'error');
+              renderLiveWinnerSummary();
+            }
+            updateLiveControls();
+          };
+          worker.postMessage({
+            type: 'start',
+            algorithm: item.id,
+            n: rawN,
+            maxIterations,
+            smoothnessBound
+          });
+          renderLivePanel(record);
+        }
+      } catch (error) {
+        stopLiveWorkers(false);
+        liveMode = 'finished';
+        setLiveStatus('Worker unavailable', 'error');
+        alert(`Could not start the live simulation worker: ${error.message}`);
+      }
+      renderLiveProgressTimeline();
+      updateLiveControls();
+    }
+
+    function clearLiveOutput() {
+      liveTrace = [];
+      liveTraceSequence = 0;
+      liveSelectedTraceId = null;
+      liveFinishOrder = [];
+      liveSessions = new Map();
+      document.getElementById('live-winner-summary').classList.add('hidden');
+      document.getElementById('live-winner-summary').classList.remove('race-winner');
+      document.getElementById('live-first-finished').textContent = 'First algorithm completed: —';
+      document.getElementById('live-explanation').textContent = 'Select an event from the execution timeline to inspect its actual calculations and what the algorithm does next.';
+      document.getElementById('live-event-state').textContent = '';
+      document.getElementById('live-event-state').classList.add('hidden');
+      renderLiveTimeline();
+      for (const algorithm of LIVE_ALGORITHMS) {
+        const id = algorithm.id;
+        setLiveBadge(id, 'starting');
+        document.getElementById(`live-${id}-status`).textContent = 'Ready';
+        document.getElementById(`live-card-${id}`).classList.remove('live-found', 'live-first-place');
+        setLiveText(`live-${id}-iteration`, '—');
+        setLiveText(`live-${id}-runtime`, '—');
+        if (id === 'fermat') {
+          ['a', 'difference', 'square', 'b', 'pair'].forEach(field => setLiveText(`live-fermat-${field}`, '—'));
+          document.getElementById('live-fermat-progress').style.width = '0%';
+          setLiveText('live-fermat-progress-label', '0');
+        } else if (id === 'rho') {
+          ['attempt', 'xy', 'f', 'difference', 'gcd', 'pair'].forEach(field => setLiveText(`live-rho-${field}`, '—'));
+          document.getElementById('live-rho-progress').style.width = '0%';
+          setLiveText('live-rho-progress-label', '0');
+        } else {
+          ['base-prime', 'exponent', 'residue', 'bound', 'gcd', 'ops', 'pair'].forEach(field => setLiveText(`live-pminus1-${field}`, '—'));
+          document.getElementById('live-pminus1-progress').style.width = '0%';
+          setLiveText('live-pminus1-progress-label', '0');
+        }
+      }
+      renderLiveProgressTimeline();
+      updateLiveControls();
+    }
+
+    function stopLiveWorkers(markStopped = true) {
+      for (const record of liveSessions.values()) {
+        clearTimeout(record.advanceTimer);
+        record.advanceTimer = null;
+        if (record.worker) {
+          if (!record.done) record.worker.postMessage({ type: 'stop' });
+          record.worker.terminate();
+        }
+        if (!record.done && markStopped) {
+          record.done = true;
+          record.status = 'stopped';
+          renderLivePanel(record);
+        }
+      }
+      if (markStopped && Array.from(liveSessions.values()).some(record => record.status === 'stopped')) {
+        liveMode = 'stopped';
+        setLiveStatus('Stopped', 'warning');
+        renderLiveProgressTimeline();
+        updateLiveControls();
+      }
+    }
+
+    function pauseLiveRace() {
+      if (liveMode !== 'running') return;
+      liveMode = 'paused';
+      for (const record of liveSessions.values()) {
+        clearTimeout(record.advanceTimer);
+        record.advanceTimer = null;
+      }
+      setLiveStatus('Paused', 'warning');
+      updateLiveControls();
+    }
+
+    function resumeLiveRace() {
+      if (liveMode !== 'paused') return;
+      liveMode = 'running';
+      setLiveStatus('Running', 'active');
+      for (const record of liveSessions.values()) {
+        if (record.awaiting) scheduleLiveAdvance(record, true);
+      }
+      updateLiveControls();
+    }
+
+    function nextLiveIteration() {
+      if (liveMode !== 'paused') return;
+      for (const record of liveSessions.values()) {
+        if (record.done) continue;
+        record.pendingAdvances++;
+        if (record.awaiting) {
+          record.pendingAdvances--;
+          scheduleLiveAdvance(record, true);
+        }
+      }
+      updateLiveControls();
+    }
+
+    function previousLiveStep() {
+      const selectedIndex = liveTrace.findIndex(entry => entry.id === liveSelectedTraceId);
+      if (selectedIndex > 0) selectLiveTrace(liveTrace[selectedIndex - 1].id);
+    }
+
+    function stopLiveRace() {
+      stopLiveWorkers(true);
+    }
+
+    function resetLiveRace() {
+      stopLiveWorkers(false);
+      liveMode = 'idle';
+      liveConfig = null;
+      clearLiveOutput();
+      setLiveStatus('Ready', 'neutral');
+      document.getElementById('live-measurement-note').textContent =
+        'Active computation is timed with performance.now() in each worker; deliberate playback and pause waits are excluded. Values below the measured clock resolution are reported as such, never replaced with invented durations. Next Iteration advances one actual trace event; for p − 1, that is one prime-power operation.';
+    }
+
+    document.getElementById('live-timeline').addEventListener('click', event => {
+      const button = event.target.closest('button[data-trace-id]');
+      if (button) selectLiveTrace(Number(button.dataset.traceId));
+    });
+
+    // ==================== TAB 4: CSV BENCHMARKS ====================
+    let benchChart = null;
+    let parsedCsv = { headers: [], rows: [] };
+
+    async function autoLoadRepoBenchmarks() {
+      for (const file of ['bench_summary.csv', 'bench_raw.csv']) {
+        try {
+          const res = await fetch(file);
+          if (res.ok) {
+            processCsvText(await res.text());
+            return;
+          }
+        } catch (_) {}
+      }
+      alert('Could not auto-fetch CSV. Run "python server.py" or use the Upload CSV button.');
+    }
+
+    function handleCsvUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => processCsvText(evt.target.result);
+      reader.readAsText(file);
+    }
+
+    function processCsvText(text) {
+      const lines = text.trim().split(/\r?\n/);
+      if (lines.length < 2) return;
+      parsedCsv.headers = lines[0].split(',').map(s => s.trim());
+      parsedCsv.rows = lines.slice(1).map(l => l.split(',').map(s => s.trim()));
+
+      document.getElementById('csv-head').innerHTML =
+        `<tr>${parsedCsv.headers.map(h => `<th class="px-4 py-3">${h}</th>`).join('')}</tr>`;
+      document.getElementById('csv-body').innerHTML =
+        parsedCsv.rows.slice(0, 150).map(r =>
+          `<tr class="hover:bg-slate-800/40">${r.map(c => `<td class="px-4 py-2">${c}</td>`).join('')}</tr>`
+        ).join('');
+
+      const select = document.getElementById('csv-metric-select');
+      const numericCols = parsedCsv.headers
+        .map((h, idx) => ({ h, idx }))
+        .filter(({ idx }) => idx > 0 && !isNaN(parseFloat(parsedCsv.rows[0][idx])));
+
+      if (numericCols.length > 0) {
+        select.innerHTML = numericCols.map(c => `<option value="${c.idx}">${c.h}</option>`).join('');
+        select.classList.remove('hidden');
+        renderCsvChart();
+      }
+    }
+
+    function renderCsvChart() {
+      const colIdx = parseInt(document.getElementById('csv-metric-select').value, 10);
+      const label = parsedCsv.headers[colIdx];
+      const slice = parsedCsv.rows.slice(0, 30);
+
+      const ctx = document.getElementById('benchChart').getContext('2d');
+      if (benchChart) benchChart.destroy();
+      benchChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: slice.map(r => r[0]),
+          datasets: [{
+            label,
+            data: slice.map(r => parseFloat(r[colIdx]) || 0),
+            backgroundColor: '#6366f1',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: '#cbd5e1' } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(51,65,85,0.3)' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(51,65,85,0.3)' } }
+          }
+        }
+      });
+    }
+
+  </script>
+</body>
+</html>

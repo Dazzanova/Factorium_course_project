@@ -7,8 +7,8 @@ The workers use BigInt arithmetic and follow the C backend's search loops and de
 ## Controls and limits
 
 - **Start Race** begins a new run; **Pause** holds workers at their next event and **Resume** continues them.
-- **Next Iteration** advances each active worker by one actual trace event. For p−1, an event is one base check, prime-power exponentiation, or stage-one GCD.
-- **Previous Step** and the timeline select retained events for inspection; they do not rewind algorithm execution. Up to 1,500 events are retained.
+- **Next Trace Event** advances each active worker by one actual trace event. For p−1, an event is one base check, prime-power exponentiation, or stage-one GCD; it is not necessarily one algorithm iteration.
+- **Previous Event** and the timeline select retained events for inspection; they do not rewind algorithm execution. Up to 1,500 events are retained. Iteration counts are algorithm-specific and are not equal-work measures.
 - **Stop** cancels active workers; **Reset** clears the current trace.
 - Playback choices (1x, 2x, 5x, 10x) control the delay between worker advances. They do not change the algorithms' arithmetic or iteration values.
 - Inputs support 2–256 decimal digits. The iteration cap is 1–300,000; the p−1 bound is 2–100,000. Fermat and Rho stop at the iteration cap, Rho also stops after 8 attempts, and p−1 stops after 5 bases or its modular-multiplication work limit.

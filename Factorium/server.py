@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -47,6 +48,12 @@ class FactoriumHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_GET(self):
+        if urlsplit(self.path).path == "/api/health":
+            self.send_json(200, {"ok": True, "backend_ready": self.backend_path.is_file()})
+            return
+        super().do_GET()
 
     def do_POST(self):
         if urlsplit(self.path).path != "/api/factor":
@@ -111,6 +118,7 @@ class FactoriumHandler(SimpleHTTPRequestHandler):
             str(iterations),
             "--json",
         ]
+        started = time.perf_counter()
         try:
             completed = subprocess.run(
                 command,
@@ -127,12 +135,14 @@ class FactoriumHandler(SimpleHTTPRequestHandler):
             self.send_json(503, {"error": f"Could not run Factorium CLI: {error}"})
             return
 
+        runtime_ms = round((time.perf_counter() - started) * 1000.0, 3)
         self.send_json(
             200,
             {
                 "stdout": completed.stdout,
                 "stderr": completed.stderr,
                 "returncode": completed.returncode,
+                "runtime_ms": runtime_ms,
             },
         )
 

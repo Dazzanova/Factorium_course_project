@@ -22,17 +22,24 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-PLOTS_DIR = os.path.join(os.path.dirname(__file__), "..", "benchmarks", "plots")
-RAW_CSV_PATH = "bench_raw.csv"
-SUMMARY_CSV_PATH = "bench_summary.csv"
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+PLOTS_DIR = os.path.join(BASE_DIR, "benchmarks", "plots")
+RAW_CSV_PATH = os.path.join(BASE_DIR, "bench_raw.csv")
+SUMMARY_CSV_PATH = os.path.join(BASE_DIR, "bench_summary.csv")
+
+
+def find_bench_binary():
+    """Locate factorium_bench in Factorium-2/build or PATH."""
+    bin_path = os.path.join(BASE_DIR, "build", "factorium_bench")
+    if os.path.exists(bin_path):
+        return bin_path
+    return "factorium_bench"
 
 
 def ensure_data():
     """Ensure raw and summary benchmark CSV files exist; generate if missing."""
     if not os.path.exists(RAW_CSV_PATH) or not os.path.exists(SUMMARY_CSV_PATH):
-        bin_path = os.path.join(".", "build", "factorium_bench")
-        if not os.path.exists(bin_path):
-            bin_path = "factorium_bench"
+        bin_path = find_bench_binary()
         print(f"Benchmark CSV not found. Running {bin_path}...")
         cmd = [bin_path, "--full", "--raw-out", RAW_CSV_PATH, "--summary-out", SUMMARY_CSV_PATH]
         subprocess.run(cmd, check=True)
@@ -161,13 +168,11 @@ def plot_pminus1_smoothness():
     # p1_unfavorable_safe1 (safe prime: factor 500333)
     bounds = [10, 50, 100, 500, 1000, 5000, 10000, 50000, 100000, 600000]
 
-    bin_path = os.path.join(".", "build", "factorium_bench")
-    if not os.path.exists(bin_path):
-        bin_path = "factorium_bench"
+    bin_path = find_bench_binary()
 
     results = []
-    tmp_raw = "tmp_p1_sweep.csv"
-    tmp_sum = "tmp_p1_sum.csv"
+    tmp_raw = os.path.join(BASE_DIR, "tmp_p1_sweep.csv")
+    tmp_sum = os.path.join(BASE_DIR, "tmp_p1_sum.csv")
 
     for b in bounds:
         cmd = [bin_path, "--smoke", "--bound", str(b), "--raw-out", tmp_raw, "--summary-out", tmp_sum, "--quiet"]
